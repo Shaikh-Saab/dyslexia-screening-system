@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Model checkpoints & large artifacts (do NOT commit trained weights)
+checkpoints/
+*.pt
+*.pth
+*.onnx
+
+# Datasets (private student data must never be committed)
+data/handwriting/
+data/text/*.csv
+!data/text/sample_train.csv
+!data/text/sample_test.csv
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Notebooks checkpoints
+.ipynb_checkpoints/

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dyslexia Early Risk Screening</title>
+<style>
+  :root {
+    --primary: #4f46e5; --primary-dark: #4338ca;
+    --bg: #f4f5fb; --card: #ffffff; --text: #1f2430; --muted: #6b7280;
+    --risk: #dc2626; --safe: #16a34a; --border: #e5e7eb;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  header { background: var(--primary); color: #fff; padding: 28px 20px; text-align: center; }
+  header h1 { font-size: 1.5rem; margin-bottom: 6px; }
+  header p { opacity: .9; font-size: .95rem; }
+  main { max-width: 860px; margin: 28px auto; padding: 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 24px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+  .card h2 { font-size: 1.05rem; margin-bottom: 12px; }
+  .dropzone { border: 2px dashed var(--border); border-radius: 10px; padding: 26px; text-align: center; color: var(--muted); cursor: pointer; transition: border-color .2s; }
+  .dropzone.dragover, .dropzone:hover { border-color: var(--primary); }
+  .dropzone img { max-height: 180px; max-width: 100%; margin-top: 12px; border-radius: 8px; }
+  textarea { width: 100%; min-height: 130px; border: 1px solid var(--border); border-radius: 10px; padding: 12px; font: inherit; resize: vertical; }
+  textarea:focus { outline: 2px solid var(--primary); border-color: transparent; }
+  button { background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 13px 26px; font-size: 1rem; cursor: pointer; width: 100%; }
+  button:hover { background: var(--primary-dark); }
+  button:disabled { opacity: .6; cursor: wait; }
+  .result { display: none; }
+  .badge { display: inline-block; padding: 8px 18px; border-radius: 999px; font-weight: 600; color: #fff; margin-bottom: 12px; }
+  .badge.risk { background: var(--risk); } .badge.safe { background: var(--safe); }
+  .meter { height: 10px; background: var(--border); border-radius: 999px; overflow: hidden; margin: 8px 0 16px; }
+  .meter > div { height: 100%; background: linear-gradient(90deg, var(--safe), #f59e0b, var(--risk)); width: 0; transition: width .6s; }
+  .detail { font-size: .9rem; color: var(--muted); background: var(--bg); border-radius: 10px; padding: 12px; margin-top: 10px; white-space: pre-wrap; }
+  .disclaimer { font-size: .82rem; color: var(--muted); border-left: 3px solid var(--primary); padding-left: 12px; margin-top: 16px; }
+  .error { color: var(--risk); margin-top: 10px; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AI-Based Dyslexia Early Risk Screening</h1>
+  <p>Upload a handwriting image and/or paste a writing sample. Screening tool only — not a diagnosis.</p>
+</header>
+<main>
+  <div class="card">
+    <h2>1 &middot; Handwriting image (optional)</h2>
+    <div class="dropzone" id="dropzone">
+      <span id="dz-text">Click or drag &amp; drop a handwriting image (PNG/JPG)</span>
+      <img id="preview" style="display:none" alt="preview"/>
+      <input type="file" id="fileInput" accept="image/*" hidden />
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2 &middot; Written text sample (optional)</h2>
+    <textarea id="textInput" placeholder="Paste or type the student's written text here…"></textarea>
+  </div>
+
+  <div class="card">
+    <button id="submitBtn">Run Screening</button>
+    <div class="error" id="error"></div>
+  </div>
+
+  <div class="card result" id="result">
+    <h2>Screening Result</h2>
+    <span class="badge" id="badge"></span>
+    <div>Risk probability: <strong id="riskPct"></strong></div>
+    <div class="meter"><div id="meterFill"></div></div>
+    <div class="detail" id="detailImage"></div>
+    <div class="detail" id="detailText"></div>
+    <p class="disclaimer" id="disclaimer"></p>
+  </div>
+</main>
+
+<script>
+const dz = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const preview = document.getElementById('preview');
+let selectedFile = null;
+
+dz.addEventListener('click', () => fileInput.click());
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('dragover');
+  if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files.length) setFile(fileInput.files[0]); });
+
+function setFile(f) {
+  selectedFile = f;
+  document.getElementById('dz-text').textContent = f.name;
+  preview.src = URL.createObjectURL(f);
+  preview.style.display = 'block';
+}
+
+document.getElementById('submitBtn').addEventListener('click', async () => {
+  const text = document.getElementById('textInput').value.trim();
+  const err = document.getElementById('error');
+  err.style.display = 'none';
+  if (!selectedFile && !text) {
+    err.textContent = 'Please provide a handwriting image, a text sample, or both.';
+    err.style.display = 'block';
+    return;
+  }
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true; btn.textContent = 'Analysing…';
+
+  const form = new FormData();
+  if (selectedFile) form.append('handwriting_image', selectedFile);
+  if (text) form.append('text_sample', text);
+
+  try {
+    const res = await fetch('/api/screen', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Screening failed');
+    showResult(data);
+  } catch (e) {
+    err.textContent = e.message;
+    err.style.display = 'block';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Run Screening';
+  }
+});
+
+function showResult(data) {
+  const isRisk = data.label === 'Dyslexic Risk';
+  const badge = document.getElementById('badge');
+  badge.textContent = data.label;
+  badge.className = 'badge ' + (isRisk ? 'risk' : 'safe');
+  const pct = Math.round(data.risk_probability * 100);
+  document.getElementById('riskPct').textContent = pct + '%';
+  document.getElementById('meterFill').style.width = pct + '%';
+
+  const di = document.getElementById('detailImage');
+  const dt = document.getElementById('detailText');
+  di.style.display = data.handwriting_analysis ? 'block' : 'none';
+  dt.style.display = data.text_analysis ? 'block' : 'none';
+  if (data.handwriting_analysis)
+    di.textContent = 'Handwriting analysis: ' + JSON.stringify(data.handwriting_analysis, null, 2);
+  if (data.text_analysis)
+    dt.textContent = 'Text analysis: ' + JSON.stringify(data.text_analysis, null, 2);
+
+  document.getElementById('disclaimer').textContent = data.disclaimer;
+  document.getElementById('result').style.display = 'block';
+  document.getElementById('result').scrollIntoView({ behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
